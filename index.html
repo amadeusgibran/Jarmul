@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FSTVLST Photobooth</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #0f1115;
+            color: #f8f9fa;
+            font-family: 'Poppins', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .main-container {
+            max-width: 1100px;
+            margin: auto;
+            width: 100%;
+            padding: 20px;
+        }
+        .step-card {
+            background-color: #161920;
+            border: 1px solid #252a37;
+            border-radius: 16px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.4);
+            padding: 30px;
+            display: none;
+        }
+        .step-card.active {
+            display: block;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* Indikator Progress */
+        .progress-bar-custom {
+            height: 6px;
+            background-color: #252a37;
+            border-radius: 3px;
+            margin-bottom: 30px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            width: 25%;
+            background: linear-gradient(90deg, #00adb5, #00f2fe);
+            transition: width 0.3s ease;
+        }
+
+        /* Kotak Pilihan Frame */
+        .frame-opt {
+            border: 3px solid #252a37;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            aspect-ratio: 9/16;
+            background-size: contain;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-color: #090b0e;
+            position: relative;
+        }
+        .frame-opt:hover, .frame-opt.selected {
+            border-color: #00adb5;
+            transform: scale(1.03);
+            box-shadow: 0 0 15px rgba(0, 173, 181, 0.4);
+        }
+        .error-fallback {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 0.75rem;
+            color: #ff4a4a;
+            text-align: center;
+            width: 90%;
+            display: none;
+            background: rgba(0,0,0,0.85);
+            padding: 5px;
+            border-radius: 4px;
+        }
+
+        /* Kamera & Capture */
+        .cam-wrapper {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16/9;
+            background-color: #000;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 2px solid #252a37;
+        }
+        video, #preview-canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .shutter-flash {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #fff;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.1s ease-out;
+        }
+
+        /* Filter Selection & Live Preview */
+        .filter-thumb {
+            border: 2px solid #252a37;
+            border-radius: 8px;
+            cursor: pointer;
+            padding: 12px;
+            text-align: center;
+            background-color: #1f2430;
+            transition: all 0.2s;
+        }
+        .filter-thumb:hover, .filter-thumb.selected {
+            border-color: #00adb5;
+            background-color: #252b3a;
+        }
+
+        /* Container Strip Canvas (Step 3 & Step 4) */
+        .strip-preview-box {
+            max-width: 320px;
+            margin: 0 auto;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 2px solid #252a37;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            background-color: #090b0e;
+        }
+        .strip-preview-box.final-active {
+            border-color: #00adb5;
+            box-shadow: 0 10px 30px rgba(0, 173, 181, 0.3);
+        }
+        canvas {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .btn-cyan {
+            background: linear-gradient(135deg, #00adb5, #008c93);
+            color: #fff;
+            font-weight: 600;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 8px;
+        }
+        .btn-cyan:hover { background: #008c93; color: #fff; }
+    </style>
+</head>
+<body>
+
+    <div class="main-container">
+        
+        <div class="progress-bar-custom">
+            <div id="progress-fill" class="progress-fill"></div>
+        </div>
+
+        <div id="step-1" class="step-card active">
+            <h3 class="text-center fw-bold mb-2">Step 1: Pilih Bingkai Polaroid</h3>
+            <p class="text-muted text-center mb-4">Pastikan file gambar berada di folder yang sama dengan file HTML ini</p>
+            
+            <div class="row row-cols-5 g-3 mb-5">
+                <div class="col">
+                    <div class="frame-opt selected" data-frame="frame1" style="background-image: url('Instagram story - 1.png');">
+                        <div class="error-fallback">Gagal muat<br>Story - 1.png</div>
+                    </div>
+                    <p class="text-center small mt-2 mb-0 fw-bold text-truncate">Cyber Crow</p>
+                </div>
+                <div class="col">
+                    <div class="frame-opt" data-frame="frame2" style="background-image: url('Instagram story - 2.png');">
+                        <div class="error-fallback">Gagal muat<br>Story - 2.png</div>
+                    </div>
+                    <p class="text-center small mt-2 mb-0 fw-bold text-truncate">Band Photo</p>
+                </div>
+                <div class="col">
+                    <div class="frame-opt" data-frame="frame3" style="background-image: url('Instagram story - 3.png');">
+                        <div class="error-fallback">Gagal muat<br>Story - 3.png</div>
+                    </div>
+                    <p class="text-center small mt-2 mb-0 fw-bold text-truncate">Neon Circle</p>
+                </div>
+                <div class="col">
+                    <div class="frame-opt" data-frame="frame4" style="background-image: url('Instagram story - 4.png');">
+                        <div class="error-fallback">Gagal muat<br>Story - 4.png</div>
+                    </div>
+                    <p class="text-center small mt-2 mb-0 fw-bold text-truncate">Taped CD</p>
+                </div>
+                <div class="col">
+                    <div class="frame-opt" data-frame="frame5" style="background-image: url('Instagram story - 5.png');">
+                        <div class="error-fallback">Gagal muat<br>Story - 5.png</div>
+                    </div>
+                    <p class="text-center small mt-2 mb-0 fw-bold text-truncate">Red Hits</p>
+                </div>
+            </div>
+
+            <div class="text-center">
+                <button id="btn-to-step2" class="btn btn-cyan btn-lg px-5" disabled onclick="goToStep(2)">Memuat Aset Bingkai...</button>
+            </div>
+        </div>
+
+        <div id="step-2" class="step-card">
+            <h3 class="text-center fw-bold mb-1">Step 2: Sesi Pemotretan</h3>
+            <p id="shoot-status" class="text-info text-center fw-bold mb-3">Bersiap untuk Foto ke-1 (Rasio 16:9)</p>
+            
+            <div class="cam-wrapper mb-4">
+                <video id="video" autoplay playsinline></video>
+                <canvas id="preview-canvas" class="d-none"></canvas>
+                <div id="flash" class="shutter-flash"></div>
+            </div>
+
+            <div class="d-flex gap-3 justify-content-center">
+                <button id="btn-snap" class="btn btn-cyan btn-lg px-4">📸 AMBIL FOTO (<span id="snap-index">1</span>/3)</button>
+                <button id="btn-retake" class="btn btn-outline-warning btn-lg d-none">🔄 Ulangi Foto Ini</button>
+                <button id="btn-next-shoot" class="btn btn-success btn-lg d-none">Lanjut ➡️</button>
+            </div>
+        </div>
+
+        <div id="step-3" class="step-card">
+            <h3 class="text-center fw-bold mb-2">Step 3: Pilih Filter & Penyesuaian</h3>
+            <p class="text-muted text-center mb-4">Klik pilihan filter di bawah untuk melihat perubahan langsung pada cetakan Polaroid</p>
+            
+            <div class="row">
+                <div class="col-md-5 mb-4 mb-md-0">
+                    <div class="strip-preview-box">
+                        <canvas id="filter-preview-canvas"></canvas>
+                    </div>
+                </div>
+                <div class="col-md-7 d-flex flex-column justify-content-center">
+                    <div class="row g-3 mb-5">
+                        <div class="col-6"><div class="filter-thumb selected" data-filt="none"><h5>Original</h5></div></div>
+                        <div class="col-6"><div class="filter-thumb" data-filt="grayscale"><h5>Chroma B&W</h5></div></div>
+                        <div class="col-6"><div class="filter-thumb" data-filt="sepia"><h5>Classic Sepia</h5></div></div>
+                        <div class="col-6"><div class="filter-thumb" data-filt="vintage"><h5>Warm Vintage</h5></div></div>
+                        <div class="col-6"><div class="filter-thumb" data-filt="cool"><h5>Cyber Cool</h5></div></div>
+                    </div>
+                    <div class="text-center text-md-start">
+                        <button class="btn btn-cyan btn-lg w-100 py-3 fw-bold" onclick="finalizeStripOutput()">Terapkan & Cetak Strip ➡️</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="step-4" class="step-card">
+            <h3 class="text-center fw-bold mb-1">Step 4: Cetakan Selesai!</h3>
+            <p class="text-success text-center mb-4">DONE BANG, kalo kataku mending klik kanan save img</p>
+            
+            <div class="strip-preview-box final-active mb-4">
+                <canvas id="final-strip-canvas"></canvas>
+            </div>
+
+            <div class="d-flex gap-3 justify-content-center">
+                <button id="btn-dl-strip" class="btn btn-success btn-lg px-4 fw-bold">💾 UNDUH POLAROID STRIP</button>
+                <button class="btn btn-outline-secondary btn-lg" onclick="resetPhotobooth()">🔄 Ambil Foto Baru</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const previewCanvas = document.getElementById('preview-canvas');
+        const pCtx = previewCanvas.getContext('2d');
+        const filterCanvas = document.getElementById('filter-preview-canvas');
+        const fFilterCtx = filterCanvas.getContext('2d');
+        const finalCanvas = document.getElementById('final-strip-canvas');
+        const fCtx = finalCanvas.getContext('2d');
+        
+        const btnSnap = document.getElementById('btn-snap');
+        const btnRetake = document.getElementById('btn-retake');
+        const btnNextShoot = document.getElementById('btn-next-shoot');
+        const btnToStep2 = document.getElementById('btn-to-step2');
+        const shootStatus = document.getElementById('shoot-status');
+        const snapIndexSpan = document.getElementById('snap-index');
+        const flash = document.getElementById('flash');
+
+        let selectedFrameId = 'frame1';
+        let selectedFilter = 'none';
+        let takenPhotos = []; 
+        let currentShotIndex = 1;
+        let loadedFrames = {};
+        let framesReadyCount = 0;
+
+        // PERBAIKAN: Menuliskan nama dan jenis ekstensi berkas secara akurat (.png / .jpg)
+        const framePaths = {
+            frame1: 'Instagram story - 1.png',
+            frame2: 'Instagram story - 2.png',
+            frame3: 'Instagram story - 3.png',
+            frame4: 'Instagram story - 4.png',
+            frame5: 'Instagram story - 5.png'
+        };
+
+        function verifyAndLoadFrames() {
+            const totalFrames = Object.keys(framePaths).length;
+            
+            for (let id in framePaths) {
+                let img = new Image();
+                img.src = framePaths[id];
+                
+                img.onload = function() {
+                    loadedFrames[id] = img;
+                    framesReadyCount++;
+                    if (framesReadyCount === totalFrames) {
+                        btnToStep2.removeAttribute('disabled');
+                        btnToStep2.innerText = "Mulai Sesi Foto ➡️";
+                    }
+                };
+                
+                img.onerror = function() {
+                    console.error("Gagal memuat berkas gambar aset: " + framePaths[id]);
+                    const optEl = document.querySelector(`[data-frame="${id}"] .error-fallback`);
+                    if(optEl) optEl.style.display = 'block';
+                    
+                    let dummyImg = document.createElement('canvas');
+                    dummyImg.width = 1080; dummyImg.height = 1920;
+                    let dCtx = dummyImg.getContext('2d');
+                    dCtx.fillStyle = '#0e1116'; dCtx.fillRect(0,0,1080,1920);
+                    loadedFrames[id] = dummyImg;
+                    
+                    framesReadyCount++;
+                    if (framesReadyCount === totalFrames) {
+                        btnToStep2.removeAttribute('disabled');
+                        btnToStep2.innerText = "Mulai Sesi Foto ➡️";
+                    }
+                };
+            }
+        }
+        verifyAndLoadFrames();
+
+        function goToStep(stepNum) {
+            document.querySelectorAll('.step-card').forEach(card => card.classList.remove('active'));
+            document.getElementById(`step-${stepNum}`).classList.add('active');
+            
+            const percent = (stepNum / 4) * 100;
+            document.getElementById('progress-fill').style.width = `${percent}%`;
+
+            if (stepNum === 2) startCamera();
+            if (stepNum === 3) drawLiveFilterPreview();
+        }
+
+        async function startCamera() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: 1280, height: 720, aspectRatio: 1.7777777778 },
+                    audio: false
+                });
+                video.srcObject = stream;
+            } catch (err) {
+                alert("Akses Web Camera Gagal! Cek izin perangkat browser Anda.");
+            }
+        }
+
+        document.querySelectorAll('.frame-opt').forEach(opt => {
+            opt.addEventListener('click', function() {
+                document.querySelectorAll('.frame-opt').forEach(o => o.classList.remove('selected'));
+                this.classList.add('selected');
+                selectedFrameId = this.getAttribute('data-frame');
+            });
+        });
+
+        btnSnap.addEventListener('click', () => {
+            flash.style.opacity = '1';
+            setTimeout(() => { flash.style.opacity = '0'; }, 100);
+
+            previewCanvas.width = 1280;
+            previewCanvas.height = 720;
+            
+            pCtx.drawImage(video, 0, 0, 1280, 720);
+            const rawData = previewCanvas.toDataURL('image/png');
+            takenPhotos.push(rawData);
+
+            video.classList.add('d-none');
+            previewCanvas.classList.remove('d-none');
+            btnSnap.classList.add('d-none');
+            btnRetake.classList.remove('d-none');
+            btnNextShoot.classList.remove('d-none');
+            shootStatus.innerText = `Pratinjau Foto ke-${currentShotIndex} Selesai`;
+        });
+
+        btnRetake.addEventListener('click', () => {
+            takenPhotos.pop();
+            video.classList.remove('d-none');
+            previewCanvas.classList.add('d-none');
+            btnSnap.classList.remove('d-none');
+            btnRetake.classList.add('d-none');
+            btnNextShoot.classList.add('d-none');
+            shootStatus.innerText = `Bersiap untuk Foto ke-${currentShotIndex}`;
+        });
+
+        btnNextShoot.addEventListener('click', () => {
+            if (currentShotIndex < 3) {
+                currentShotIndex++;
+                snapIndexSpan.innerText = currentShotIndex;
+                shootStatus.innerText = `Bersiap untuk Foto ke-${currentShotIndex}`;
+                
+                video.classList.remove('d-none');
+                previewCanvas.classList.add('d-none');
+                btnSnap.classList.remove('d-none');
+                btnRetake.classList.add('d-none');
+                btnNextShoot.classList.add('d-none');
+            } else {
+                if(video.srcObject) {
+                    video.srcObject.getTracks().forEach(track => track.stop());
+                }
+                goToStep(3); 
+            }
+        });
+
+        document.querySelectorAll('.filter-thumb').forEach(thumb => {
+            thumb.addEventListener('click', function() {
+                document.querySelectorAll('.filter-thumb').forEach(t => t.classList.remove('selected'));
+                this.classList.add('selected');
+                selectedFilter = this.getAttribute('data-filt');
+                drawLiveFilterPreview(); 
+            });
+        });
+
+        // PERBAIKAN MATRIKS: Penyesuaian kordinat lubang presisi khusus per frame
+        function renderStripMatrix(targetCanvas, targetCtx) {
+            const frameImg = loadedFrames[selectedFrameId];
+            
+            const W = (frameImg.naturalWidth > 0) ? frameImg.naturalWidth : 1080;
+            const H = (frameImg.naturalHeight > 0) ? frameImg.naturalHeight : 1920;
+
+            targetCanvas.width = W;
+            targetCanvas.height = H;
+
+            targetCtx.clearRect(0, 0, W, H);
+            targetCtx.fillStyle = "#000000";
+            targetCtx.fillRect(0, 0, W, H);
+
+            let sidePadding, topOffset, verticalGap;
+
+            // Logika Kalibrasi koordinat pixel lubang (Custom per Frame)
+            if (selectedFrameId === 'frame1') { // Cyber Crow
+                sidePadding = W * 0.043;
+                topOffset = H * 0.141; // Diturunkan sedikit agar pas di bawah logo FSTVLST burung atas
+                verticalGap = (H * 0.778 - ((W - (sidePadding * 2)) * (9/16) * 3)) / 2;
+            } else if (selectedFrameId === 'frame2') { // Band Photo
+                sidePadding = W * 0.045;
+                topOffset = H * 0.038; 
+                verticalGap = (H * 0.735 - ((W - (sidePadding * 2)) * (9/16) * 3)) / 2; // Dipersempit ke bawah agar porsi personel band di bawah bersih tidak tertutup foto
+            } else if (selectedFrameId === 'frame3') { // Neon Circle
+                sidePadding = W * 0.043;
+                topOffset = H * 0.044;
+                verticalGap = (H * 0.912 - ((W - (sidePadding * 2)) * (9/16) * 3)) / 2;
+            } else if (selectedFrameId === 'frame4') { // Taped CD
+                sidePadding = W * 0.044;
+                topOffset = H * 0.032;
+                verticalGap = (H * 0.936 - ((W - (sidePadding * 2)) * (9/16) * 3)) / 2;
+            } else if (selectedFrameId === 'frame5') { // Red Hits
+                sidePadding = W * 0.052;
+                topOffset = H * 0.029;
+                verticalGap = (H * 0.942 - ((W - (sidePadding * 2)) * (9/16) * 3)) / 2;
+            }
+
+            const photoW = W - (sidePadding * 2);
+            const photoH = photoW * (9/16);
+
+            let imagesRendered = 0;
+
+            takenPhotos.forEach((base64Data, i) => {
+                let img = new Image();
+                img.src = base64Data;
+                img.onload = function() {
+                    const drawY = topOffset + (i * (photoH + verticalGap));
+                    
+                    // Layer 1 (Paling Bawah): Render Foto jepretan dengan Filter
+                    targetCtx.filter = getCanvasFilterMatrix(selectedFilter);
+                    targetCtx.drawImage(img, sidePadding, drawY, photoW, photoH);
+                    targetCtx.filter = 'none'; 
+                    
+                    imagesRendered++;
+
+                    // Layer 2 (Paling Atas): Menimpa Frame Bingkai PNG/JPG Transparan asli
+                    if (imagesRendered === 3) {
+                        setTimeout(() => {
+                            targetCtx.drawImage(frameImg, 0, 0, W, H);
+                        }, 25);
+                    }
+                };
+            });
+        }
+
+        function drawLiveFilterPreview() {
+            renderStripMatrix(filterCanvas, fFilterCtx);
+        }
+
+        function finalizeStripOutput() {
+            goToStep(4);
+            renderStripMatrix(finalCanvas, fCtx);
+        }
+
+        document.getElementById('btn-dl-strip').addEventListener('click', () => {
+            const link = document.createElement('a');
+            link.download = `polaroid_booth_strip_${selectedFrameId}.png`;
+            link.href = finalCanvas.toDataURL('image/png');
+            link.click();
+        });
+
+        function resetPhotobooth() {
+            takenPhotos = [];
+            currentShotIndex = 1;
+            selectedFilter = 'none';
+            snapIndexSpan.innerText = currentShotIndex;
+            shootStatus.innerText = `Bersiap untuk Foto ke-1 (Rasio 16:9)`;
+            
+            document.querySelectorAll('.filter-thumb').forEach(t => t.classList.remove('selected'));
+            document.querySelector('[data-filt="none"]').classList.add('selected');
+
+            video.classList.remove('d-none');
+            previewCanvas.classList.add('d-none');
+            btnSnap.classList.remove('d-none');
+            btnRetake.classList.add('d-none');
+            btnNextShoot.classList.add('d-none');
+            
+            goToStep(1);
+        }
+
+        function getCanvasFilterMatrix(filterName) {
+            switch(filterName) {
+                case 'grayscale': return 'grayscale(100%) brightness(110%) contrast(110%)';
+                case 'sepia': return 'sepia(100%) contrast(100%) brightness(95%)';
+                case 'vintage': return 'sepia(35%) saturate(155%) contrast(115%) hue-rotate(-10deg)';
+                case 'cool': return 'hue-rotate(25deg) saturate(130%) brightness(105%)';
+                default: return 'none';
+            }
+        }
+    </script>
+</body>
+</html>
